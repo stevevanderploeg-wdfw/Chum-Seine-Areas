@@ -5,7 +5,8 @@ Interactive web map of the 2010 mainstem chum seine areas on the Columbia River 
 **Live map:** https://stevevanderploeg-wdfw.github.io/Chum-Seine-Areas/
 
 ## Features
-- Satellite, topo, light, and dark basemaps
+- Satellite, topo, light, and dark basemaps (all Esri, no API key needed)
+- Inset locator map: the red box (or dot, when zoomed in close) shows where the current view is
 - Click a site in the list to zoom to it; links like `#Bay` open straight to that site
 - Popups show the area (m² and acres) and the perimeter
 - Toggle the polygon, GPS track, and label layers

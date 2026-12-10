@@ -62,7 +62,14 @@
          padding: 2px 6px; box-shadow: none; }
   .lbl::before { display: none; }
 
+  .inset { width: 190px; height: 160px; border-radius: 10px; overflow: hidden; background: #e9eef2;
+           border: 2px solid rgba(255,255,255,.85) !important; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  .inset-title { position: absolute; z-index: 1000; left: 6px; top: 5px; font-size: 10.5px; font-weight: 600;
+                 letter-spacing: .4px; text-transform: uppercase; color: #334; pointer-events: none;
+                 text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+
   @media (max-width: 640px) {
+    .inset { width: 120px; height: 105px; }
     #panel { top: auto; height: 46%; left: 8px; right: 8px; bottom: 8px; width: auto; }
     #panel.collapsed { transform: translateY(calc(100% + 20px)); }
     #toggle-panel, #panel.collapsed ~ #toggle-panel { left: auto; right: 56px; top: 10px; }
@@ -108,7 +115,11 @@ const LABEL_ZOOM = 15, DOT_ZOOM = 14;
 
 const esri = (svc) => `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`;
 const esriAttr = "Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics, USDA, USGS, AeroGRID, IGN, GIS User Community";
-const cartoAttr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>';
+const canvasAttr = "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors";
+const canvas = (shade) => L.layerGroup([
+  L.tileLayer(esri(`Canvas/World_${shade}_Gray_Base`), { maxNativeZoom: 16, maxZoom: 19, attribution: canvasAttr }),
+  L.tileLayer(esri(`Canvas/World_${shade}_Gray_Reference`), { maxNativeZoom: 16, maxZoom: 19 })
+]);
 
 const basemaps = {
   "Satellite": L.layerGroup([
@@ -116,14 +127,54 @@ const basemaps = {
     L.tileLayer(esri("Reference/World_Boundaries_and_Places"), { maxZoom: 19, opacity: .8 })
   ]),
   "Topo": L.tileLayer(esri("World_Topo_Map"), { maxZoom: 19, attribution: esriAttr }),
-  "Light": L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 20, attribution: cartoAttr }),
-  "Dark": L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 20, attribution: cartoAttr })
+  "Light": canvas("Light"),
+  "Dark": canvas("Dark")
 };
 
 const map = L.map("map", { zoomControl: false, layers: [basemaps.Satellite] }).setView([45.6, -122.27], 11);
 L.control.zoom({ position: "topright" }).addTo(map);
 L.control.layers(basemaps, null, { position: "topright" }).addTo(map);
 L.control.scale({ position: "bottomright" }).addTo(map);
+
+// Inset locator map: Washington + Oregon, with a box showing the main map's current view.
+const REGION = L.latLngBounds([41.9, -124.8], [49.1, -116.4]);
+const insetCtl = new (L.Control.extend({
+  options: { position: "bottomright" },
+  onAdd() {
+    const div = L.DomUtil.create("div", "inset");
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.disableScrollPropagation(div);
+    return div;
+  }
+}))().addTo(map);
+const inset = L.map(insetCtl.getContainer(), {
+  attributionControl: false, zoomControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false,
+  doubleClickZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0.25, fadeAnimation: false
+});
+L.tileLayer(esri("World_Topo_Map"), { maxZoom: 19 }).addTo(inset);
+map.attributionControl.addAttribution(esriAttr);
+L.DomUtil.create("div", "inset-title", insetCtl.getContainer()).textContent = "Location";
+const viewBox = L.rectangle(map.getBounds(), { color: "#e03131", weight: 2, fillOpacity: .2, interactive: false }).addTo(inset);
+const viewDot = L.circleMarker(map.getCenter(), { radius: 5, color: "#fff", weight: 2, fillColor: "#e03131", fillOpacity: 1, interactive: false });
+let insetOnRegion = false;
+
+function updateInset() {
+  const b = map.getBounds();
+  if (REGION.contains(b)) {
+    if (!insetOnRegion) { inset.fitBounds(REGION, { animate: false }); insetOnRegion = true; }
+  } else {
+    inset.fitBounds(b.pad(1), { animate: false });
+    insetOnRegion = false;
+  }
+  viewBox.setBounds(b);
+  const px = inset.latLngToContainerPoint(b.getNorthEast()).subtract(inset.latLngToContainerPoint(b.getSouthWest()));
+  const tiny = Math.abs(px.x) < 10 || Math.abs(px.y) < 10;
+  viewDot.setLatLng(b.getCenter());
+  if (tiny !== inset.hasLayer(viewDot)) tiny ? viewDot.addTo(inset) : inset.removeLayer(viewDot);
+}
+map.on("move", updateInset);
+inset.on("resize", () => { insetOnRegion = false; updateInset(); });
+updateInset();
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString();
