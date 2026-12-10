@@ -137,7 +137,7 @@ L.control.layers(basemaps, null, { position: "topright" }).addTo(map);
 L.control.scale({ position: "bottomright" }).addTo(map);
 
 // Inset locator map: Washington + Oregon, with a box showing the main map's current view.
-const REGION = L.latLngBounds([41.9, -124.8], [49.1, -116.4]);
+const REGION = L.latLngBounds([45.15, -123.25], [46.05, -121.25]);
 const insetCtl = new (L.Control.extend({
   options: { position: "bottomright" },
   onAdd() {
